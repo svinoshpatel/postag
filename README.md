@@ -41,6 +41,8 @@ uv run python scripts/predict.py --help
 
 For IDE setup, see [PyCharm guidance](docs/PYCHARM.md).
 
+The active unannotated input is now a bounded mixed UberText 2.0 subset; see [DATA.md](docs/DATA.md#ubertext-20-replacement-2026-11-07) for provenance, selection and unresolved source limitations. The old books are preserved separately.
+
 ## Prepare the data
 
 ### Understand the separate inputs
@@ -161,7 +163,7 @@ evaluation:
 | `seed` | Controls seeded development sampling; default `42` |
 | `data.train_gold`, `val_gold`, `test_gold` | Three distinct `.conllu` files under `data/raw/gold/` |
 | `data.ud_release` | Actual release identifier; required provenance, not a download instruction |
-| `data.literature_dir` | Eligible books folder; defaults to `data/raw/literature` |
+| `data.literature_dir` | Unannotated text folder; currently must be `data/raw/literature` |
 | `data.source_encoding` | Book decoding, default UTF-8; gold always uses UTF-8 |
 | `tag_mapping` | `{}` keeps all 17 original UPOS categories |
 | `preprocessing.*_version` | Recorded normalization/tokenizer behavior; supported value `1` |

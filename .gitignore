@@ -9,10 +9,9 @@ __pycache__/
 /build/
 /dist/
 
-/data/tokenized/
-/data/dict_uk/*
-!/data/dict_uk/source.json
-/literature
+/data/raw/
+/data/interim/
+/data/processed/
 
 experiment.yml
 
@@ -32,3 +31,8 @@ experiment.yml
 
 # Only small, intentional fixtures may be versioned as serialized test data.
 !tests/fixtures/**
+
+# Downloaded UberText archives and prepared dataset artifacts.
+/data/raw/ubertext_downloads/
+/data/raw/literature/
+/data/raw/literature_original_20261107/

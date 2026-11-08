@@ -167,6 +167,13 @@ These items are separate from fixture-based implementation acceptance. Do not ma
 
 ## Next Priorities and Blockers
 
+- The old book input was replaced by mixed UberText; its known book conflict is no longer active. UberText text-only exports still lack complete source provenance and tokenizer differences remain. See [replacement findings](docs/DATA.md#ubertext-20-replacement-2026-11-07) and [history](docs/HISTORY.md#ubertext-input-replacement). Structural/decoding checks passed; the aggregate readiness gate remains open.
+
 - Satisfy the corpus-readiness gate before starting a real development experiment.
 - Establish official gold availability/release identity, literature source separation and tokenizer compatibility before real-corpus experiments.
 - Preserve the restored lint/format baseline in subsequent work; see [refactoring verification](docs/HISTORY.md#refactoring-and-refinement). Historical verification results remain in [HISTORY.md](docs/HISTORY.md#verification-record).
+
+## UberText input replacement
+
+- [x] Download and inspect untagged UberText exports; prepare a bounded documented cross-genre subset while preserving original books. Evidence: [history](docs/HISTORY.md#ubertext-input-replacement).
+- [x] Verify decoding, apply conservative text-overlap exclusions and run the production reader; install at the required experiment input path and record limitations/checksums. Evidence: [history](docs/HISTORY.md#ubertext-input-replacement), including two environment-only test failures. Complete document/source separation remains the open corpus-readiness gate above.

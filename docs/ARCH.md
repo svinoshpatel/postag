@@ -5,7 +5,7 @@ This document defines the technical requirements, experiment design, data contra
 ## 1. Project Overview & Goals
 
 ### Domain & Task
-This project implements a **Semi-Supervised Conditional Random Field (CRF) Part-of-Speech (POS) Tagger** for the **Ukrainian language**. The goal is to evaluate whether using a baseline CRF tagger (`CRF-Gate`) to pseudo-label unannotated Ukrainian literature text improves overall tagging accuracy when retraining a final tagger (`CRF-Final`) on an expanded training dataset.
+This project implements a **Semi-Supervised Conditional Random Field (CRF) Part-of-Speech (POS) Tagger** for the **Ukrainian language**. The goal is to evaluate whether using a baseline CRF tagger (`CRF-Gate`) to pseudo-label unannotated Ukrainian text improves overall tagging accuracy when retraining a final tagger (`CRF-Final`) on an expanded training dataset.
 
 ### Datasets & Naming Conventions
 The project uses two main data sources:
@@ -15,7 +15,7 @@ The project uses two main data sources:
    * **`val_gold`**: The immutable, human-annotated development split used to select CRF hyperparameters and pseudo-label confidence thresholds. Its labels must not become training targets, and its contents must not contribute to learned vocabulary mappings or corpus-derived feature statistics. Scores used for selection are development results, not final performance estimates.
    * **`test_gold`**: The shared, immutable human-annotated benchmark set. Used strictly for final comparative evaluation of `CRF-Gate`, `CRF-Final`, and the frozen gold-only control.
 2. **Unannotated Corpus (`data/raw/literature/`):**
-   * Original, unannotated Ukrainian literary `.txt` files parsed during inference to extract candidate pseudo-labeled tokens/sequences. Folder membership determines input eligibility; no manually maintained JSON manifest is required when the corpus changes. Annotated UD `.conllu` files belong exclusively under `data/raw/gold/`.
+   * Original, unannotated Ukrainian `.txt` files (including news, encyclopedic, court or literary text) parsed during inference to extract candidate pseudo-labeled tokens/sequences. Folder membership determines input eligibility; no manually maintained JSON manifest is required when the corpus changes. Annotated UD `.conllu` files belong exclusively under `data/raw/gold/`.
 3. **Augmented Training Corpus:**
    * **`train_extended`**: `train_gold` plus complete pseudo-labeled sentences that pass the confidence rule below, contamination checks, and configured sampling limits. The confidence threshold defaults to `0.90` and may be selected through the predefined validation search.
 
@@ -58,6 +58,10 @@ The project uses two main data sources:
 - `crf.data.labels.TagMapping` centralizes immutable canonical entries, source validation/mapping, target validation and sorted inventory. `PipelineConfig.label_space`/`target_inventory` expose it; configuration keeps tuple entries and its existing serialized object. `crf.utils.config.UPOS`/`SERVICE_TAGS` remain compatible re-exports.
 - Reject duplicate/invalid direct tuple entries; custom targets preserve exact case/Unicode and require valid UTF-8 without whitespace/NUL or a UD-tag collision. Gold labels are validated before mapping; pseudo targets are checked directly, never remapped. Audits do not access label-space logic.
 - Preserve original forms/labels/files. Configuration failures remain `ConfigError`, dataset failures `ValidationError`, and gold-row failures retain path/line diagnostics. Existing configuration hashes and dataset target arrays preserve mapping identity without schema changes; derive inventory from configuration. Model/metric/prediction metadata must persist/check that inventory. No post-hoc mapped predictions or confidence aggregation is provided.
+
+### Unannotated source interpretation
+
+The historical `literature` directory/configuration/API name denotes unannotated Ukrainian text, not a fiction-only restriction. The user-authorized experiment covers semi-supervised POS tagging across text types. Genre/source choices and any bounded subset preparation must be recorded in DATA/HISTORY; existing path, source-isolation and preprocessing contracts remain unchanged. Keep downloaded archives separate from prepared flat `.txt` inputs and preserve old raw inputs. Text-only exports do not establish source disjointness merely by being from a different corpus.
 
 ### Core Methodology: Two-Stage Self-Training Workflow
 1. **Stage 1 — Baseline (`CRF-Gate`):**
