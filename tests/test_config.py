@@ -133,7 +133,7 @@ def test_overrides_boundaries_and_seed_precedence(repository: Path) -> None:
 @pytest.mark.parametrize(
     "section,field,bad",
     [
-        (None, "config_version", 2),
+        (None, "config_version", 3),
         (None, "config_version", True),
         (None, "seed", -1),
         (None, "seed", "42"),
