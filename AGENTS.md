@@ -4,7 +4,7 @@ This repository implements the Ukrainian Semi-Supervised CRF POS Tagger.
 
 ## 1. Required Context and Document Authority
 
-1. Before implementing or reviewing changes, read [docs/ARCH.md](docs/ARCH.md) for technical specifications and [PLAN.md](PLAN.md) for goals and task state. Consult relevant entries in [docs/HISTORY.md](docs/HISTORY.md) for implementation context, previous verification and known limitations; do not treat historical results as current verification.
+1. Before implementing or reviewing changes, read [docs/ARCH.md](docs/ARCH.md) for technical specifications and [PLAN.md](PLAN.md) for goals and task state. When a task needs prior implementation context, verification evidence, or known limitations, locate the relevant section in [docs/HISTORY.md](docs/HISTORY.md) through a `PLAN.md` link or by searching its headings. Read only the sections relevant to the task. Treat past verification results as historical evidence and verify current behavior separately when required.
 2. Keep documentation in its authoritative location:
 
    - `AGENTS.md`: repository operating procedures and documentation placement rules.

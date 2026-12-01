@@ -17,6 +17,7 @@ from crf.evaluation import (
     score_validation,
 )
 from crf.features.surface import sentence_features
+from crf.metrics import selection_rank
 from crf.models.bundles import _dispose, _open_file, save_bundle
 from crf.models.training import ParameterValue, candidate_parameters, fit_candidate
 from crf.utils.artifacts import _parent_fd, atomic_writer, publish_bytes
@@ -44,8 +45,11 @@ class BaselineTrial:
     validation_macro_f1: float | None
     error: tuple[str, str] | None
 
+    extra_metrics: tuple[tuple[str, float | int | None], ...] = ()
+
     def to_dict(self) -> dict[str, object]:
         raw = asdict(self)
+        raw.pop("extra_metrics")
         raw.update(
             schema_version=1,
             stage="baseline",
@@ -56,6 +60,8 @@ class BaselineTrial:
             if self.error is None
             else dict(stage=self.error[0], message=self.error[1]),
         )
+        if self.extra_metrics:
+            raw.update(schema_version=2, validation_metrics=dict(self.extra_metrics))
         return raw
 
 
@@ -115,8 +121,12 @@ def select_gate(
     winner = min(
         trials,
         key=lambda trial: (
-            -cast(float, trial.validation_accuracy),
-            -cast(float, trial.validation_macro_f1),
+            *selection_rank(
+                config.training.selection_metric,
+                cast(float, trial.validation_accuracy),
+                cast(float, trial.validation_macro_f1),
+                dict(trial.extra_metrics),
+            ),
             dict(trial.crf_parameters)["c1"],
             dict(trial.crf_parameters)["c2"],
         ),
@@ -231,6 +241,7 @@ def search_baseline(
         trial_id = f"baseline_{index:03d}"
         parameters = tuple(sorted(candidate_parameters(config, c1, c2).items()))
         reference = None
+        extra_metrics: tuple[tuple[str, float | int | None], ...] = ()
         accuracy = macro_f1 = None
         error = None
         status: Literal["fitted", "failed", "not_executed"] = "not_executed"
@@ -301,6 +312,14 @@ def search_baseline(
                 )
                 accuracy = cast(float, metrics["accuracy"])
                 macro_f1 = cast(float, metrics["macro_f1"])
+                if config.config_version == 2:
+                    from crf.metrics import balanced_metrics
+
+                    extra_metrics = tuple(
+                        balanced_metrics(
+                            cast(list[list[int]], metrics["confusion_matrix"])
+                        ).items()
+                    )
                 status = "fitted"
             except BaseException as exc:
                 failure = exc
@@ -325,6 +344,7 @@ def search_baseline(
                 accuracy,
                 macro_f1,
                 error,
+                extra_metrics if status == "fitted" else (),
             )
         )
     # A preparation failure precedes every candidate; none was executed.

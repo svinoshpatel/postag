@@ -28,6 +28,7 @@ from crf.evaluation import (
     score_validation,
 )
 from crf.features.surface import sentence_features
+from crf.metrics import balanced_metrics
 from crf.models.bundles import _dispose, _open_file, load_bundle, save_bundle
 from crf.models.confidence import iter_scored_candidates
 from crf.models.reuse import reuse_empty_selections
@@ -219,6 +220,13 @@ def _fit_final(
             cast(float, metrics["accuracy"]),
             cast(float, metrics["macro_f1"]),
             None,
+            tuple(
+                balanced_metrics(
+                    cast(list[list[int]], metrics["confusion_matrix"])
+                ).items()
+            )
+            if config.config_version == 2
+            else (),
         )
     finally:
         if model is not None:
@@ -393,6 +401,7 @@ def search_development(
                         original.validation_accuracy,
                         original.validation_macro_f1,
                         None,
+                        original.extra_metrics,
                     ),
                     reused=True,
                 )

@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "difference_direction": "flair_minus_crf",
+  "accuracy_difference_pp": 1.7134227798106583,
+  "macro_f1_difference_pp": 3.444714736173349,
+  "agreement_categories": {
+    "both_match": 16440,
+    "crf_only": 132,
+    "flair_only": 427,
+    "both_same": 187,
+    "both_different": 31
+  },
+  "bootstrap": {
+    "unit_type": "document",
+    "unit_count": 95,
+    "resamples": 2000,
+    "seed": 42,
+    "method": "percentile",
+    "percentile_interpolation": "linear",
+    "lower_pp": 1.380584385325069,
+    "upper_pp": 2.042348924014726,
+    "unavailable_reason": null
+  },
+  "grouping_fallback_reason": null,
+  "interpretation": "Agreement with the unchanged UD benchmark; interval covers evaluation-sample uncertainty, not label correctness or training variability."
+}

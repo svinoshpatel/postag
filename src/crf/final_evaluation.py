@@ -175,7 +175,7 @@ def _load_core(experiment: FrozenExperiment, root: Path) -> EvaluationCore:
                 final_evaluation=True,
             )
         if report != dict(
-            schema_version=1,
+            schema_version=experiment.config.config_version,
             run_id=experiment.run_id,
             split="test_gold",
             target_inventory=list(experiment.config.target_inventory),
@@ -291,7 +291,7 @@ def evaluate_core(
         from crf.utils.serialization import json_bytes
 
         report = dict(
-            schema_version=1,
+            schema_version=config.config_version,
             run_id=run_id,
             split="test_gold",
             target_inventory=list(config.target_inventory),

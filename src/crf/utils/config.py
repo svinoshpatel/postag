@@ -17,6 +17,7 @@ from crf.features.schema import (
     FeatureSchemaError,
     validate_feature_version,
 )
+from crf.metrics import SELECTION_METRICS
 from crf.utils.paths import (
     PathValidationError,
     reject_symlink_ancestors,
@@ -86,6 +87,7 @@ class TrainingConfig:
     c1_grid: tuple[float, ...] = (0.01, 0.1, 1.0)
     c2_grid: tuple[float, ...] = (0.01, 0.1, 1.0)
     parameters: CRFParameters = CRFParameters()
+    selection_metric: str = "accuracy"
 
 
 @dataclass(frozen=True)
@@ -138,6 +140,8 @@ class PipelineConfig:
     def to_dict(self) -> dict[str, object]:
         """Return complete JSON-compatible effective settings without machine paths."""
         result = asdict(self)
+        if self.config_version == 1:
+            result["training"].pop("selection_metric")
         result["tag_mapping"] = dict(self.label_space.entries)
         for key in ("train_gold", "val_gold", "test_gold", "literature_dir"):
             result["data"][key] = getattr(self.data, key).as_posix()
@@ -288,6 +292,7 @@ def _parse_training(raw: dict[str, object]) -> TrainingConfig:
         _grid(training["c1_grid"], "training.c1_grid"),
         _grid(training["c2_grid"], "training.c2_grid"),
         CRFParameters(**parameters),
+        _string(training["selection_metric"], "training.selection_metric"),
     )
 
 
@@ -317,7 +322,7 @@ def parse_config(
             "evaluation",
         },
     )
-    if _integer(raw.get("config_version"), "config_version") != 1:
+    if _integer(raw.get("config_version"), "config_version") not in (1, 2):
         raise ConfigError("Unsupported config_version")
     configured_seed = _integer(raw.get("seed", 42), "seed")
     effective_seed = configured_seed if seed is None else _integer(seed, "CLI seed")
@@ -336,6 +341,14 @@ def parse_config(
     except FeatureSchemaError as exc:
         raise ConfigError(str(exc)) from exc
     training = _parse_training(raw)
+    if training.selection_metric not in SELECTION_METRICS:
+        raise ConfigError("Unsupported training.selection_metric")
+    if (
+        raw["config_version"] == 1
+        and isinstance(raw.get("training"), dict)
+        and "selection_metric" in cast(dict[str, object], raw["training"])
+    ):
+        raise ConfigError("selection_metric requires config_version 2")
     self_training = _section(raw, "self_training", asdict(SelfTrainingConfig()))
     resources = {
         key: _integer(item, f"resources.{key}", 1)
@@ -346,6 +359,7 @@ def parse_config(
     evaluation = _section(raw, "evaluation", asdict(EvaluationConfig()))
     return PipelineConfig(
         data=data,
+        config_version=_integer(raw["config_version"], "config_version"),
         seed=effective_seed,
         tag_mapping=mapping.entries,
         preprocessing=PreprocessingConfig(

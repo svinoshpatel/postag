@@ -15,6 +15,7 @@ from crf.data.contamination import sentence_fingerprint
 from crf.data.identity import InputIdentity, iter_input_identities, parse_input_identity
 from crf.data.records import parse_sentence_record
 from crf.evaluation import ModelReference, validate_metric_report
+from crf.metrics import METRIC_NAMES, balanced_metrics, selection_rank
 from crf.models.bundles import BundleMetadata, _open_file, parse_metadata
 from crf.models.training import (
     ParameterValue,
@@ -52,6 +53,8 @@ class Trial:
     accuracy: float | None
     macro_f1: float | None
     error: tuple[str, str] | None
+
+    extra_metrics: tuple[tuple[str, float | int | None], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -146,8 +149,15 @@ def _reference(value: object) -> ModelReference:
 
 
 def parse_trial(value: object) -> Trial:
-    raw = object_fields(value, TRIAL_FIELDS, "trial")
-    if integer(raw["schema_version"], "schema_version") != 1 or raw["stage"] not in (
+    version = value.get("schema_version") if isinstance(value, dict) else None
+    raw = object_fields(
+        value,
+        TRIAL_FIELDS | ({"validation_metrics"} if version == 2 else set()),
+        "trial",
+    )
+    if integer(raw["schema_version"], "schema_version") not in (1, 2) or raw[
+        "stage"
+    ] not in (
         "baseline",
         "final",
     ):
@@ -200,6 +210,29 @@ def parse_trial(value: object) -> Trial:
             raise ValidationError("Incomplete successful trial")
     elif model is not None or accuracy is not None or f1 is not None or error is None:
         raise ValidationError("Invalid unsuccessful trial")
+    extras = (
+        object_fields(
+            raw["validation_metrics"], set(METRIC_NAMES), "validation_metrics"
+        )
+        if version == 2
+        else {}
+    )
+    json_bytes(extras)
+    if extras:
+        integer(extras["supported_class_count"], "supported_class_count", 1)
+        probability(extras["balanced_accuracy"], "balanced_accuracy")
+        for name in ("mcc", "adjusted_balanced_accuracy"):
+            number = extras[name]
+            if name == "adjusted_balanced_accuracy" and number is None:
+                continue
+            if (
+                type(number) not in (int, float)
+                or not math.isfinite(cast(float, number))
+                or not -1 <= cast(float, number) <= 1
+            ):
+                raise ValidationError(f"Invalid {name}")
+        if status not in ("fitted", "reused"):
+            raise ValidationError("Unsuccessful trial contains balanced metrics")
     return Trial(
         identifier(raw["run_id"]),
         identifier(raw["trial_id"]),
@@ -212,6 +245,7 @@ def parse_trial(value: object) -> Trial:
         accuracy,
         f1,
         error,
+        tuple(cast(dict[str, float | int | None], extras).items()),
     )
 
 
@@ -360,6 +394,12 @@ def _metrics(trial: Trial, config: PipelineConfig, root: Path) -> None:
     if raw["run_id"] != trial.run_id or set(models) != {report_id}:
         raise ValidationError("Cached validation identity mismatch")
     metrics = models[report_id]
+    if trial.extra_metrics and dict(trial.extra_metrics) != balanced_metrics(
+        cast(list[list[int]], metrics["confusion_matrix"])
+    ):
+        raise ValidationError("Cached balanced metrics mismatch")
+    if config.config_version == 2 and not trial.extra_metrics:
+        raise ValidationError("Version-2 trial requires balanced metrics")
     if (
         metrics["model_ref"] != trial.model.to_dict()
         or metrics["accuracy"] != trial.accuracy
@@ -415,14 +455,15 @@ def _bundle(
 
 
 def final_rank(
-    trial: Trial, pseudo_tokens: int
-) -> tuple[float, float, int, float, float, float]:
+    trial: Trial, pseudo_tokens: int, selection_metric: str = "accuracy"
+) -> tuple[float, ...]:
     if trial.accuracy is None or trial.macro_f1 is None or trial.threshold is None:
         raise ValidationError("Cannot rank incomplete final trial")
     parameters = dict(trial.parameters)
     return (
-        -trial.accuracy,
-        -trial.macro_f1,
+        *selection_rank(
+            selection_metric, trial.accuracy, trial.macro_f1, dict(trial.extra_metrics)
+        ),
         pseudo_tokens,
         -trial.threshold,
         cast(float, parameters["c1"]),
@@ -505,8 +546,12 @@ def validate_search(
     gate_trial = min(
         baseline,
         key=lambda t: (
-            -cast(float, t.accuracy),
-            -cast(float, t.macro_f1),
+            *selection_rank(
+                config.training.selection_metric,
+                cast(float, t.accuracy),
+                cast(float, t.macro_f1),
+                dict(t.extra_metrics),
+            ),
             cast(float, dict(t.parameters)["c1"]),
             cast(float, dict(t.parameters)["c2"]),
         ),
@@ -560,7 +605,12 @@ def validate_search(
                         "Empty threshold must reuse matching baseline"
                     )
             _bundle(trial, dataset, config, root, monitor, cache)
-    winner = min(final, key=lambda t: final_rank(t, counts[cast(float, t.threshold)]))
+    winner = min(
+        final,
+        key=lambda t: final_rank(
+            t, counts[cast(float, t.threshold)], config.training.selection_metric
+        ),
+    )
     control = next(t for t in baseline if t.parameters == winner.parameters)
     assert (
         winner.model is not None

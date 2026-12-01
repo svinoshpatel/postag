@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 import yaml
 
-from crf import experiments, pipeline
+from crf import experiments, human_reports, pipeline
 from crf.models import bundles, reuse, sampling, search
 from crf.models.confidence import ConfidenceCandidate, SentenceConfidence
 from crf.utils.config import PipelineConfig
@@ -23,7 +23,15 @@ from crf.utils.serialization import canonical_config_bytes
 def controlled_monitor(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     log = logging.getLogger("crf")
     previous = (log.handlers[:], log.level, log.propagate)
-    for module in (pipeline, bundles, reuse, sampling, search, experiments):
+    for module in (
+        pipeline,
+        bundles,
+        reuse,
+        sampling,
+        search,
+        experiments,
+        human_reports,
+    ):
         monkeypatch.setattr(
             module,
             "MemoryMonitor",

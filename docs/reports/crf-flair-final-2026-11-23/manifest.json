@@ -1,0 +1,17 @@
+{
+  "quality_source": "reports/comparison-flair-analysis-20261123",
+  "timing_source": "reports/comparison-inference-confidence-20261123",
+  "historical_timing_source": "reports/comparison-inference-time-20261123",
+  "files": {
+    "timing-tags-only.uk.html": "a0ac00d7462f52c3764faf5d9e54e69f070c84e116613e2204f69ce8db002755",
+    "timing-summary.json": "e6bd8316b4fe39eea138e7da6084be54124db0f54293fd6ea9fe1c1011fb15ea",
+    "README.md": "bffe732913f6611399e4062760cc1604268fc69b7b17c369ee1901f61069c2d3",
+    "quality-intermediate.uk.html": "e126105c3fb613f2e59a730c87981fa83a2b7aa5a21a7b827d2d5649c6df2d17",
+    "quality-metrics.json": "16cf9085f35d75e8ea04848ca579e829454d559dd0f44569eff0b06579414c0f",
+    "quality-comparison.json": "9401e091a328ae121917a4c67e260b2efb6cfe9fcdcc69d9e25ea5879f493e81",
+    "timing-confidence-intermediate.uk.html": "563891cf421b5d4e6c8ffff1775470f8d4d87edbf0e88aa19db262f4e17c5329",
+    "final.uk.html": "abf7072ef2731dda05ca5c97346a32f6e36a470a15db0efc0408980c67854fff",
+    "final.uk.md": "90ab5ad49c241a68da288bc6ceb7031b121848b995e5620752c62696a1e750b6"
+  },
+  "audit_status": "deferred by user"
+}

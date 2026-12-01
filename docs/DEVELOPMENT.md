@@ -30,3 +30,18 @@ uv run python scripts/predict.py --model models/RUN_ID/candidates/CANDIDATE_ID -
 ```
 
 Use one trusted bundle directory, including its sidecar. Prediction follows its recorded encoding and preprocessing and creates a fresh report directory. The JSON result identifies the predictions, counts and label space; `diagnostics.json` reports resource exclusions and tokenizer limitations. Copied standalone bundles do not need their original datasets. See [standalone inference](ARCH.md#standalone-inference-interface) for the authoritative behavior.
+
+## Balanced metrics and offline HTML reports
+
+Use `config_version: 2` and set `training.selection_metric` to `accuracy` (default), `macro_f1`, `mcc` or `balanced_accuracy`. Version 2 records MCC, balanced accuracy, adjusted balanced accuracy and the number of gold-supported classes in machine-readable metric reports. Adjusted balanced accuracy is unavailable with fewer than two supported classes. Old version-1 configurations and frozen runs keep their canonical identities and selection behavior; their human reports derive the additional metrics from saved counts.
+
+The CLI generates a fresh offline Ukrainian HTML snapshot after successful development/evaluation and prints `report_path`. Reporting failures return nonzero with `status: complete` and `report_status: failed` for the already completed experiment. Retry report generation with the command below. Direct library `develop`/`evaluate` APIs retain their existing artifact contracts.
+
+```sh
+uv run python scripts/run_pipeline.py report --run-id RUN_ID --stage development
+uv run python scripts/run_pipeline.py report --run-id RUN_ID --stage evaluation
+```
+
+Each command writes a distinct `reports/RUN_ID/human/REPORT_ID/` containing `index.uk.html`, `summary.json`, `calibration.json` and `manifest.json`. Open the HTML directly in a browser. All assets and numerical data are embedded. The manifest binds source and output checksums. Evaluation reporting requires a completed evaluation and validates its cache. Development reporting uses validation labels only; it reruns the saved gate once for selected-tag confidence diagnostics.
+
+Charts cover per-tag calibration, confidence counts, precision/coverage, regularization grids and confusion matrices. Exact counts accompany curves, and supports below 30 are marked limited. Calibration and alternative metric winners are descriptive development evidence; changing the selection metric requires a fresh experiment.

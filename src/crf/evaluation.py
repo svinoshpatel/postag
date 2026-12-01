@@ -10,6 +10,7 @@ from typing import BinaryIO, Literal, cast
 
 from crf.data.normalization import lexical_form
 from crf.data.records import SentenceRecord
+from crf.metrics import METRIC_NAMES, balanced_metrics
 from crf.utils.artifacts import publish_bytes
 from crf.utils.config import PipelineConfig
 from crf.utils.resources import MemoryMonitor
@@ -79,7 +80,9 @@ def gold_vocabulary(
     return GoldVocabulary(frozenset(words), config_sha256(config))
 
 
-def _primary(matrix: list[list[int]], inventory: tuple[str, ...]) -> dict[str, object]:
+def _primary(
+    matrix: list[list[int]], inventory: tuple[str, ...], *, extended: bool = False
+) -> dict[str, object]:
     total = sum(map(sum, matrix))
     correct = sum(matrix[i][i] for i in range(len(inventory)))
     per_tag = {}
@@ -100,6 +103,7 @@ def _primary(matrix: list[list[int]], inventory: tuple[str, ...]) -> dict[str, o
         macro_f1=sum(tag["f1"] for tag in per_tag.values()) / len(inventory),
         per_tag=per_tag,
         confusion_matrix=matrix,
+        **(balanced_metrics(matrix) if extended else {}),
     )
 
 
@@ -181,7 +185,7 @@ def _score_aligned(
     return dict(
         model_ref=model_ref.to_dict(),
         sentence_count=len(seen),
-        **_primary(matrix, inventory),
+        **_primary(matrix, inventory, extended=config.config_version == 2),
         oov=_diagnostic(oov_total, oov_correct),
         non_punctuation=_diagnostic(nonpunct_total, nonpunct_correct),
     )
@@ -263,8 +267,11 @@ def validate_metric_report(
         {"schema_version", "run_id", "split", "target_inventory", "models"},
         "metrics",
     )
-    if integer(raw["schema_version"], "schema_version") != 1 or raw["split"] != split:
-        raise ValidationError("Expected version-1 validation report")
+    if (
+        integer(raw["schema_version"], "schema_version") not in (1, 2)
+        or raw["split"] != split
+    ):
+        raise ValidationError("Expected version-1 or version-2 metric report")
     if not isinstance(raw["run_id"], str) or not re.fullmatch(
         r"[A-Za-z0-9_-]+", raw["run_id"]
     ):
@@ -295,7 +302,8 @@ def validate_metric_report(
                 "confusion_matrix",
                 "oov",
                 "non_punctuation",
-            },
+            }
+            | (set(METRIC_NAMES) if raw["schema_version"] == 2 else set()),
             "model metrics",
         )
         reference = object_fields(
@@ -319,7 +327,7 @@ def validate_metric_report(
         counts = [[integer(v, "confusion count") for v in row] for row in matrix]
         if sum(map(sum, counts)) != total:
             raise ValidationError("Confusion matrix total mismatch")
-        expected = _primary(counts, inventory)
+        expected = _primary(counts, inventory, extended=raw["schema_version"] == 2)
         if not _close({key: model[key] for key in expected}, expected):
             raise ValidationError("Metric values disagree with confusion counts")
         correct = cast(int, expected["correct_token_count"])
@@ -353,7 +361,7 @@ def publish_validation_report(
     if monitor.budget_mib != config.resources.memory_budget_mib:
         raise ValidationError("Metric monitor budget mismatch")
     report = dict(
-        schema_version=1,
+        schema_version=config.config_version,
         run_id=run_id,
         split="val_gold",
         target_inventory=list(config.target_inventory),

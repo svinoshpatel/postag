@@ -1,4 +1,6 @@
 .venv/
+/tools/flair/.python/
+/tools/flair/.cache/
 __pycache__/
 *.py[cod]
 .DS_Store

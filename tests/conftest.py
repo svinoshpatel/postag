@@ -1,6 +1,8 @@
 """Shared offline artifact fixtures; originals exist only in pytest tmp_path."""
 
+import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -107,3 +109,82 @@ def frozen_evaluation(
         evaluation=replace(artifact_config.evaluation, bootstrap_resamples=40),
     )
     return artifact_repository, pipeline.develop(config, artifact_repository)
+
+
+@pytest.fixture
+def setup_comparison(
+    frozen_evaluation: Any, monkeypatch: pytest.MonkeyPatch
+) -> tuple[Path, Any]:
+    from crf import external_flair, final_evaluation
+    from crf import flair_comparison as comparison
+    from crf.flair_worker import sha256
+
+    root, experiment = frozen_evaluation
+    final_evaluation.evaluate(root, experiment.run_id)
+    for name in (
+        *comparison.WORKER_SOURCES,
+        "src/crf/flair_comparison.py",
+        "scripts/compare_flair.py",
+        "src/crf/data/normalization.py",
+        "tools/flair/uv.lock",
+    ):
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("fixture", encoding="utf-8")
+    tools = root / "tools/flair"
+    (tools / ".python-version").write_text("3.12.13\n", encoding="utf-8")
+    (tools / "pyproject.toml").write_text(
+        '[project]\ndependencies=["flair==0.15.1"]\n[tool.uv]\nconstraint-dependencies=["conllu==4.5.3"]\n',
+        encoding="utf-8",
+    )
+    model = (
+        root / "models/external/flair" / comparison.FLAIR_REVISION / "pytorch_model.bin"
+    )
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"tiny trusted checkpoint fixture")
+    monkeypatch.setattr(external_flair, "MODEL_BYTES", model.stat().st_size)
+    monkeypatch.setattr(external_flair, "MODEL_SHA256", sha256(model))
+    monkeypatch.setattr(comparison, "MODEL_SHA256", sha256(model))
+    return root, experiment
+
+
+def _fake_flair_worker(root: Path, output: Path, model: Path, seed: int) -> None:
+    from crf import flair_comparison as comparison
+    from crf.flair_wire import WirePrediction, parse_sentence
+    from crf.flair_worker import sha256
+
+    sentences = [
+        parse_sentence(json.loads(line))
+        for line in (output / "worker-input.jsonl").read_text().splitlines()
+    ]
+    with (output / "flair-native.jsonl").open("x", encoding="utf-8") as stream:
+        for sentence in sentences:
+            row = WirePrediction(sentence, ("NOUN", "VERB"), (0.9, 0.8))
+            stream.write(json.dumps(row.to_dict(), ensure_ascii=False) + "\n")
+    metadata = {
+        "schema_version": 1,
+        "status": "complete",
+        "model_repository": "lang-uk/flair-uk-pos",
+        "model_revision": comparison.FLAIR_REVISION,
+        "model_sha256": sha256(model),
+        "seed": seed,
+        "device": "cpu",
+        "threads": 1,
+        "sentence_count": len(sentences),
+        "token_count": sum(len(s.token_ids) for s in sentences),
+        "input_sha256": sha256(output / "worker-input.jsonl"),
+        "predictions_sha256": sha256(output / "flair-native.jsonl"),
+        "worker_lock_sha256": sha256(root / "tools/flair/uv.lock"),
+        "python_version": "3.12.13",
+        "source_sha256": {
+            name: sha256(root / name) for name in comparison.WORKER_SOURCES
+        },
+        "dependency_versions": {"flair": "0.15.1", "conllu": "4.5.3"},
+    }
+    (output / "worker.json").write_text(json.dumps(metadata), encoding="utf-8")
+    (output / "worker.log").write_text("fake worker\n", encoding="utf-8")
+
+
+@pytest.fixture
+def fake_worker() -> Any:
+    return _fake_flair_worker
