@@ -73,7 +73,7 @@ function svgChart(
   const ns = "http://www.w3.org/2000/svg";
   const s = document.createElementNS(ns, "svg");
   s.setAttribute("viewBox", "0 0 350 285");
-  s.setAttribute("role", "img");
+  s.setAttribute("role", "group");
   s.setAttribute("aria-label", xlabel + " / " + ylabel);
   function node(tag, attrs, text) {
     const n = document.createElementNS(ns, tag);
@@ -113,6 +113,24 @@ function svgChart(
       stroke: "#217a72",
       "stroke-width": 2,
     });
+  const tooltip = document.createElement("div");
+  tooltip.className = "chart-tooltip";
+  tooltip.id = `${id}-tooltip`;
+  tooltip.setAttribute("role", "tooltip");
+  tooltip.hidden = true;
+  function hideTooltip() {
+    tooltip.hidden = true;
+  }
+  function showTooltip(point, mark, event) {
+    tooltip.textContent = `${xlabel} = ${point.x}\n${ylabel} = ${point.y}\n${point.tip}`;
+    tooltip.hidden = false;
+    const bounds = mark.getBoundingClientRect();
+    const x = event?.clientX ?? bounds.left + bounds.width / 2;
+    const y = event?.clientY ?? bounds.top + bounds.height / 2;
+    tooltip.style.left = `${Math.max(8, Math.min(x + 12, window.innerWidth - tooltip.offsetWidth - 8))}px`;
+    tooltip.style.top = `${Math.max(8, Math.min(y + 12, window.innerHeight - tooltip.offsetHeight - 8))}px`;
+  }
+  s.addEventListener("pointerleave", hideTooltip);
   valid.forEach((p) => {
     const n = bars
       ? node("rect", {
@@ -125,14 +143,29 @@ function svgChart(
       : node("circle", {
           cx: px(p.x),
           cy: py(p.y),
-          r: 4,
+          r: 5,
+          stroke: "transparent",
+          "stroke-width": 12,
+          "pointer-events": "all",
           fill: p.n < 30 ? "#b57a1b" : "#217a72",
         });
-    const title = document.createElementNS(ns, "title");
-    title.textContent = p.tip;
-    n.append(title);
+    n.setAttribute("tabindex", "0");
+    n.setAttribute(
+      "aria-label",
+      `${xlabel} = ${p.x}, ${ylabel} = ${p.y}, ${p.tip}`,
+    );
+    n.setAttribute("aria-describedby", tooltip.id);
+    n.addEventListener("pointerenter", (event) => showTooltip(p, n, event));
+    n.addEventListener("pointermove", (event) => showTooltip(p, n, event));
+    n.addEventListener("pointerleave", hideTooltip);
+    n.addEventListener("focus", () => showTooltip(p, n));
+    n.addEventListener("blur", hideTooltip);
+    n.addEventListener("click", (event) => showTooltip(p, n, event));
+    n.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") hideTooltip();
+    });
   });
-  el(id).replaceChildren(s);
+  el(id).replaceChildren(s, tooltip);
 }
 el("provenance").textContent =
   `${D.split} · критерій вибору ${D.selection_metric} · gate ${D.selected.gate}, final ${D.selected.final}, control ${D.selected.gold_control}. MCC та adjusted BA подано числами; accuracy, F1 та BA — частками 0–1.`;
@@ -274,7 +307,7 @@ function calibration() {
       x: b.mean_confidence,
       y: b.accuracy,
       n: b.count,
-      tip: `${b.correct}/${b.count}, confidence ${fmt(b.mean_confidence)}${b.limited_support ? " · обмежена підтримка" : ""}`,
+      tip: `Діапазон ${b.lower}–${b.upper}\nПравильно ${b.correct} із ${b.count}${b.limited_support ? "\nОбмежена підтримка" : ""}`,
     })),
     "Впевненість",
     "Правильність",
@@ -288,7 +321,7 @@ function calibration() {
       x: (b.lower + b.upper) / 2,
       y: g.count ? b.count / g.count : 0,
       n: b.count,
-      tip: `${b.lower}–${b.upper}: ${b.count}`,
+      tip: `Діапазон ${b.lower}–${b.upper}\nТокенів ${b.count}`,
     })),
     "Впевненість",
     "Частка токенів",
@@ -303,7 +336,7 @@ function calibration() {
       x: p.coverage,
       y: p.precision,
       n: p.count,
-      tip: `τ=${p.threshold}: ${p.correct}/${p.count}`,
+      tip: `Поріг ≥ ${p.threshold}\nПравильно ${p.correct} із ${p.count}`,
     })),
     "Збережена частка",
     "Precision",

@@ -99,3 +99,24 @@ button {
     padding: 18px 12px;
   }
 }
+
+.chart-tooltip {
+  position: fixed;
+  z-index: 1000;
+  max-width: min(340px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid #a9bbc9;
+  border-radius: 6px;
+  background: #fff;
+  color: #203344;
+  box-shadow: 0 3px 14px #20334430;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+svg [tabindex]:focus-visible {
+  outline: 2px solid #245b9b;
+  outline-offset: 2px;
+}

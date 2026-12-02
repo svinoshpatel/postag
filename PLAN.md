@@ -195,3 +195,7 @@ These items are separate from fixture-based implementation acceptance. Do not ma
 ## Balanced metrics and human experiment reports
 
 - [x] Add MCC, balanced accuracy and adjusted balanced accuracy, version-compatible configurable ranking, calibration diagnostics and offline Ukrainian HTML reports for new/existing experiments. Acceptance: old runs retain canonical identities, new ranking is independently validated, HTML exposes counts and useful charts, fresh existing-run reports are verified. Evidence: [history](docs/HISTORY.md#balanced-metrics-and-human-reports).
+
+## Calibration chart tooltips
+
+- [x] Replace native SVG hover titles with explicit exact-value tooltips, verify interaction events and publish a fresh rendering of the existing report. Evidence: [history](docs/HISTORY.md#calibration-chart-tooltips).
