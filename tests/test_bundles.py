@@ -333,7 +333,7 @@ def test_bad_estimator_parameters(
 @pytest.mark.parametrize(
     "section,key,bad",
     [
-        ("features", "schema_version", 2),
+        ("features", "schema_version", 3),
         ("preprocessing", "normalizer_version", 2),
         ("preprocessing", "tokenizer_adapter_version", 2),
         ("data", "train_gold", "../train.conllu"),

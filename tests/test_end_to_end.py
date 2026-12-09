@@ -107,14 +107,20 @@ def configuration(root: Path, config: PipelineConfig) -> Path:
     return path
 
 
-@pytest.mark.parametrize("mode", ["augmented", "empty_mapped"])
+@pytest.mark.parametrize(
+    "mode,schema_version", [("augmented", 1), ("empty_mapped", 1), ("augmented", 2)]
+)
 def test_complete_cli_workflow(
     workflow: tuple[Path, PipelineConfig],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     mode: str,
+    schema_version: int,
 ) -> None:
     root, config = workflow
+    config = replace(
+        config, features=replace(config.features, schema_version=schema_version)
+    )
     if mode == "empty_mapped":
         config = replace(
             config,

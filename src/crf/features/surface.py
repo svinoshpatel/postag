@@ -1,4 +1,4 @@
-"""Version 1 surface features; no corpus statistics or annotations are accepted."""
+"""Sentence-local surface features derived from token forms."""
 
 import unicodedata
 from collections.abc import Sequence
@@ -12,10 +12,9 @@ from crf.data.normalization import (
 from crf.data.normalization import normalize_form as normalize_form
 from crf.features.schema import (
     AFFIX_LIMITS,
-    CONTEXT_OFFSETS,
     FEATURE_SCHEMA_VERSION,
     FeatureSchemaError,
-    validate_feature_version,
+    context_offsets,
     validate_sentence_features,
 )
 from crf.features.schema import FeatureDict as FeatureDict
@@ -40,8 +39,8 @@ def sentence_features(
     schema_version: int = FEATURE_SCHEMA_VERSION,
     normalizer_version: int = NORMALIZER_VERSION,
 ) -> list[FeatureDict]:
-    """Return aligned dictionaries with sentence-bounded ±2 shape context."""
-    validate_feature_version(schema_version)
+    """Return aligned dictionaries with the recorded sentence-bounded context."""
+    offsets = context_offsets(schema_version)
     try:
         normalized = normalize_forms(forms, version=normalizer_version)
     except NormalizationError as exc:
@@ -56,7 +55,7 @@ def sentence_features(
                 features[f"{kind}.{length}"] = (
                     lexical[:length] if kind == "prefix" else lexical[-length:]
                 )
-        for offset in CONTEXT_OFFSETS:
+        for offset in offsets:
             neighbor = index + offset
             prefix = f"{offset:+d}:"
             if neighbor < 0:

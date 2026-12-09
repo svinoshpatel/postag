@@ -199,3 +199,8 @@ These items are separate from fixture-based implementation acceptance. Do not ma
 ## Calibration chart tooltips
 
 - [x] Replace native SVG hover titles with explicit exact-value tooltips, verify interaction events and publish a fresh rendering of the existing report. Evidence: [history](docs/HISTORY.md#calibration-chart-tooltips).
+
+## CRF context window comparison
+
+- [x] Add a versioned ±3-token feature window and verify the feature keys, sentence boundaries, and compatibility with ±2 model bundles. Evidence in [history](docs/HISTORY.md#crf-context-window-comparison).
+- [ ] Deferred at the user's request. When authorized, run development with only the feature schema changed, freeze selection, then evaluate on the same test tokens. Compare ±3 with the frozen ±2 run for the gate, final model, and matched gold-only control.

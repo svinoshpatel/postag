@@ -1,4 +1,4 @@
-"""Strict version-1 dictionary schema for sentence-local CRFsuite features."""
+"""Versioned dictionary schemas for sentence-local CRFsuite features."""
 
 import math
 from collections.abc import Mapping, Sequence
@@ -7,7 +7,7 @@ from typing import cast
 from crf.data.normalization import lexical_form, normalize_form
 
 FEATURE_SCHEMA_VERSION = 1
-CONTEXT_OFFSETS = (-2, -1, 1, 2)
+_CONTEXT_OFFSETS = {1: (-2, -1, 1, 2), 2: (-3, -2, -1, 1, 2, 3)}
 AFFIX_LIMITS = (("prefix", 4), ("suffix", 5))
 SHAPE_FLAGS = (
     "is_title",
@@ -27,9 +27,13 @@ class FeatureSchemaError(ValueError):
 
 
 def validate_feature_version(version: object) -> int:
-    if type(version) is not int or version != FEATURE_SCHEMA_VERSION:
+    if type(version) is not int or version not in _CONTEXT_OFFSETS:
         raise FeatureSchemaError(f"Unsupported feature schema_version: {version!r}")
     return version
+
+
+def context_offsets(schema_version: int) -> tuple[int, ...]:
+    return _CONTEXT_OFFSETS[validate_feature_version(schema_version)]
 
 
 def _text(value: object, context: str) -> str:
@@ -61,7 +65,7 @@ def validate_sentence_features(
     value: object, *, schema_version: int = FEATURE_SCHEMA_VERSION
 ) -> list[FeatureDict]:
     """Validate exact keys/types/affixes/context and return independent dictionaries."""
-    validate_feature_version(schema_version)
+    offsets = context_offsets(schema_version)
     if isinstance(value, (str, bytes)) or not isinstance(value, Sequence) or not value:
         raise FeatureSchemaError("features: expected a nonempty sentence sequence")
     rows: list[FeatureDict] = []
@@ -83,7 +87,7 @@ def validate_sentence_features(
             for length in range(1, min(maximum, len(lexical)) + 1)
         }
         expected = {"bias", *SHAPE_KEYS, *affixes}
-        for offset in CONTEXT_OFFSETS:
+        for offset in offsets:
             neighbor = index + offset
             prefix = f"{offset:+d}:"
             if neighbor < 0:
@@ -103,7 +107,7 @@ def validate_sentence_features(
                 raise FeatureSchemaError(f"{context} {key}: inconsistent affix")
         rows.append(row)
     for index, row in enumerate(rows):
-        for offset in CONTEXT_OFFSETS:
+        for offset in offsets:
             neighbor = index + offset
             if 0 <= neighbor < len(rows):
                 for key in SHAPE_KEYS:

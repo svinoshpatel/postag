@@ -52,6 +52,27 @@ def test_context_and_boundaries() -> None:
     assert all(singleton[key] is True for key in singleton if ":" in key)
 
 
+def test_schema_two_adds_only_third_neighbors() -> None:
+    forms = ["КИЇВ", "—", "це", "місто", "в", "Україні", "…"]
+    original = sentence_features(forms)
+    extended = sentence_features(forms, schema_version=2)
+    assert extended[3]["-3:word.lower"] == "київ"
+    assert extended[3]["-3:is_uppercase"] is True
+    assert extended[3]["+3:word.lower"] == "…"
+    assert extended[3]["+3:is_punct"] is True
+    assert extended[2]["-3:BOS"] is True
+    assert extended[4]["+3:EOS"] is True
+    assert [
+        {key: value for key, value in row.items() if not key.startswith(("-3:", "+3:"))}
+        for row in extended
+    ] == original
+    extended[3]["-3:word.lower"] = "львів"
+    with pytest.raises(FeatureSchemaError, match="disagrees with neighbor"):
+        validate_sentence_features(extended, schema_version=2)
+    with pytest.raises(FeatureSchemaError, match="missing keys"):
+        validate_sentence_features(original, schema_version=2)
+
+
 @pytest.mark.parametrize("apostrophe", ["'", "’", "`", "ʼ"])
 def test_normalization(apostrophe: str) -> None:
     assert normalize_form(f"п{apostrophe}ять") == "п'ять"
@@ -274,7 +295,7 @@ def test_invalid_forms_and_annotation_containers(forms: object) -> None:
         sentence_features(forms)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("version", [0, 2, -1, True, False, 1.0, "1", None])
+@pytest.mark.parametrize("version", [0, 3, -1, True, False, 1.0, "1", None])
 def test_versions_at_extractor_validator_and_config_boundaries(
     artifact_repository: Path,
     artifact_config: PipelineConfig,
